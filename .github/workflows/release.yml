@@ -1,0 +1,32 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save classic-level@3
+      - run: node scripts/pack.mjs
+      - name: Stamp version and download link
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/module.zip"
+          jq --arg v "$v" --arg u "$url" '.version = $v | .download = $u' module.json > module.tmp
+          mv module.tmp module.json
+      - run: zip -r -q module.zip module.json README.md LICENSE packs maps art thumbs tokens portraits
+      - uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            module.json
+            module.zip
